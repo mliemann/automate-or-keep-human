@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Automate or keep human</title>
+<style>
+/* ===== Design tokens (reusable) ==========================================================
+   Matched to the portfolio site's design system ("modern with an Art Deco edge"):
+   same token names and light/dark values. Copy this block into another page to reuse it.
+   `ornament` is decorative only (rules, frames) and never carries text.
+   lane-* tokens are additions for the three placements; a text label always
+   accompanies them, so color never carries meaning alone. */
+:root {
+  --background: #F6F1E7; --surface: #FBF8F1; --text: #141A26; --text-secondary: #4A4F5C;
+  --accent: #7A5C14; --accent-2: #1F6F5C; --on-accent: #F6F1E7; --ornament: #C9A24A;
+  --separator: #8A7440;
+  --lane-auto: #1F6F5C; --lane-draft: #9A6F12; --lane-human: #8A3B2C;
+  --font-display: "Josefin Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --page: 80rem; --gutter: clamp(1rem, 4vw, 2.5rem);
+  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --hairline: var(--ornament);
+  --s: 14px; --h: 7px; --w: 1px; /* stepped corner, one step, hairline */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0E1726; --surface: #16213A; --text: #F3EDE0; --text-secondary: #C9C2B3;
+    --accent: #E0C27A; --accent-2: #4FA88C; --on-accent: #0E1726; --ornament: #D4B060;
+    --separator: #8C7A52;
+    --lane-auto: #4FA88C; --lane-draft: #E3B341; --lane-human: #E89580;
+  }
+}
+:root[data-theme="dark"] {
+  --background: #0E1726; --surface: #16213A; --text: #F3EDE0; --text-secondary: #C9C2B3;
+  --accent: #E0C27A; --accent-2: #4FA88C; --on-accent: #0E1726; --ornament: #D4B060;
+  --separator: #8C7A52;
+  --lane-auto: #4FA88C; --lane-draft: #E3B341; --lane-human: #E89580;
+}
+/* ===== End design tokens ================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--background); color: var(--text);
+       font-family: var(--font-body); font-size: 1rem; line-height: 1.55; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; margin: 0 0 0.5em; }
+h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.6rem); letter-spacing: 0.01em; }
+a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+.wrap { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); }
+header.wrap { padding-top: 1.5rem; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.kicker { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
+          letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
+.lead { color: var(--text-secondary); max-width: 52rem; margin: 0 0 1rem; }
+.rule { display: block; height: var(--w); background: var(--ornament); margin: 0.75rem 0 1.5rem; }
+main.wrap { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.25rem; padding-bottom: 2rem; }
+@media (max-width: 960px) { main.wrap { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+.cols { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.section-title { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.section-title h2 { margin: 0; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.95rem; }
+.section-title .numeral { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 0.3rem;
+  border: 1px solid var(--ornament); font-family: var(--font-display); font-weight: 600; font-size: 0.85rem;
+  letter-spacing: 0.08em; color: var(--accent); }
+.section-title .rule { flex: 1; margin: 0; min-width: 1rem; }
+
+/* Frosted-glass frame with stepped corners and a gold hairline (same construction as the site). */
+.frame {
+  --outer: var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--h), calc(100% - var(--h)) var(--h),
+    calc(100% - var(--h)) var(--s), 100% var(--s), 100% calc(100% - var(--s)), calc(100% - var(--h)) calc(100% - var(--s)),
+    calc(100% - var(--h)) calc(100% - var(--h)), calc(100% - var(--s)) calc(100% - var(--h)), calc(100% - var(--s)) 100%,
+    var(--s) 100%, var(--s) calc(100% - var(--h)), var(--h) calc(100% - var(--h)), var(--h) calc(100% - var(--s)),
+    0 calc(100% - var(--s)), 0 var(--s), var(--h) var(--s), var(--h) var(--h), var(--s) var(--h);
+  --inner: calc(var(--s) + var(--w)) var(--w), calc(100% - var(--s) - var(--w)) var(--w),
+    calc(100% - var(--s) - var(--w)) calc(var(--h) + var(--w)), calc(100% - var(--h) - var(--w)) calc(var(--h) + var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(var(--s) + var(--w)), calc(100% - var(--w)) calc(var(--s) + var(--w)),
+    calc(100% - var(--w)) calc(100% - var(--s) - var(--w)), calc(100% - var(--h) - var(--w)) calc(100% - var(--s) - var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(100% - var(--h) - var(--w)), calc(100% - var(--s) - var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(100% - var(--s) - var(--w)) calc(100% - var(--w)), calc(var(--s) + var(--w)) calc(100% - var(--w)),
+    calc(var(--s) + var(--w)) calc(100% - var(--h) - var(--w)), calc(var(--h) + var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(var(--h) + var(--w)) calc(100% - var(--s) - var(--w)), var(--w) calc(100% - var(--s) - var(--w)),
+    var(--w) calc(var(--s) + var(--w)), calc(var(--h) + var(--w)) calc(var(--s) + var(--w)),
+    calc(var(--h) + var(--w)) calc(var(--h) + var(--w)), calc(var(--s) + var(--w)) calc(var(--h) + var(--w));
+  position: relative; min-width: 0; padding: 1.25rem 1.35rem 1.1rem; background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  clip-path: polygon(var(--outer));
+}
+.frame::before { content: ""; position: absolute; inset: 0; background: var(--hairline); pointer-events: none;
+  clip-path: polygon(evenodd, var(--outer), var(--s) 0, var(--inner), calc(var(--s) + var(--w)) var(--w)); }
+
+.ctrl { margin-bottom: 0.8rem; }
+.ctrl label { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; color: var(--text-secondary); }
+.ctrl output { color: var(--text); font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0.4rem 0.85rem;
+  border: 1px solid var(--separator); background: var(--surface); color: var(--text); font-family: var(--font-display);
+  font-weight: 600; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.pill:hover { border-color: var(--accent); color: var(--accent); }
+.pill[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.theme-toggle { min-height: 40px; padding: 0.4rem 0.85rem; border: 1px solid var(--separator); background: transparent;
+  color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.1em;
+  text-transform: uppercase; cursor: pointer; }
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.hr { border: 0; border-top: var(--w) solid var(--ornament); margin: 1rem 0; }
+
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.stat-k { margin: 0 0 0.2rem; font-family: var(--font-display); font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+.stat-v { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.8rem, 1.5rem + 1vw, 2.4rem);
+  line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.stat-d { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+
+.bars { display: grid; gap: 0.6rem; margin: 0; padding: 0.85rem 1rem; list-style: none;
+  border: 1px solid var(--separator); background: var(--background); }
+.bar-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 7.5rem; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.bar-track { height: 12px; background: var(--surface); border: 1px solid var(--separator); }
+.bar { height: 100%; min-width: 2px; }
+.num { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; color: var(--text-secondary);
+  text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.swatch { display: inline-block; width: 0.7rem; height: 0.7rem; transform: rotate(45deg); margin-right: 0.5rem; vertical-align: 0.05em; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.4rem 0.45rem; border-bottom: 1px solid color-mix(in srgb, var(--separator) 45%, transparent); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+td:nth-child(n+2) { white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tbody tr.sel { background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+.explain .row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 6rem; gap: 0.6rem; align-items: center; font-size: 0.88rem; margin: 0.35rem 0; }
+.explain .track { height: 10px; background: var(--background); border: 1px solid var(--separator); }
+.explain .fill { height: 100%; background: var(--accent-2); }
+.note { font-size: 0.82rem; color: var(--text-secondary); margin: 0.75rem 0 0; }
+footer.wrap { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.9rem; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--separator);
+  padding: 0.35rem 0.55rem; font-size: 0.8rem; display: none; z-index: 10; }
+@media (prefers-reduced-motion: no-preference) {
+  .rule { animation: draw 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; transform-origin: center; }
+  @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+@media (prefers-reduced-transparency: reduce) { .frame { background: var(--surface); backdrop-filter: none; } }
+@media (prefers-contrast: more) {
+  :root { --hairline: var(--text); --w: 2px; }
+  .frame { background: var(--surface); backdrop-filter: none; }
+  .lead, .note, .stat-k, .stat-d, .num { color: var(--text); }
+}
+@media (forced-colors: active) { .frame::before { display: none; } .frame { border: 1px solid CanvasText; } }
+
+/* ===== This demo ========================================================================= */
+td:nth-child(2) { white-space: normal; }
+.ctrl-check { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; color: var(--text-secondary); margin: 0.4rem 0 0.8rem; }
+.ctrl-check input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; }
+.group-k { margin: 0 0 0.5rem; font-family: var(--font-display); font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.board { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.lane { border: 1px solid var(--separator); background: var(--background); padding: 0.75rem; min-width: 0; }
+.lane h3 { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem;
+  letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 0.6rem; padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--lane); }
+.lane h3 .count { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.lane ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.card { display: block; width: 100%; text-align: left; padding: 0.45rem 0.6rem 0.45rem 0.7rem; cursor: pointer;
+  background: var(--surface); color: var(--text); border: 1px solid color-mix(in srgb, var(--separator) 55%, transparent);
+  border-left: 4px solid var(--lane); font: inherit; font-size: 0.86rem; line-height: 1.35; }
+.card:hover { border-color: var(--accent); border-left-color: var(--lane); }
+.card[aria-pressed="true"] { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.card small { display: block; color: var(--text-secondary); font-size: 0.76rem; margin-top: 0.15rem; }
+.tag { display: inline-block; margin-left: 0.3rem; padding: 0 0.35rem; border: 1px solid var(--separator);
+  font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.lane-auto { --lane: var(--lane-auto); } .lane-draft { --lane: var(--lane-draft); } .lane-human { --lane: var(--lane-human); }
+.verdict { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.7rem; border: 1px solid var(--lane);
+  border-left-width: 6px; font-family: var(--font-display); font-weight: 600; letter-spacing: 0.06em; }
+.reasons { margin: 0.8rem 0 0; padding-left: 1.2rem; }
+.reasons li { margin: 0.3rem 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.6rem 0 0.4rem; font-size: 0.85rem; color: var(--text-secondary); }
+.facts b { color: var(--text); font-weight: 600; }
+.explain .row { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 11rem; max-width: 52rem; }
+.explain .row .num { text-align: right; }
+.stat-v.small { font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.9rem); }
+.cmp tr.mine td { font-weight: 600; }
+.cmp tbody tr { cursor: default; }
+details summary { cursor: pointer; font-family: var(--font-display); font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; font-size: 0.85rem; color: var(--accent); }
+.scroll { overflow-x: auto; }
+.why { display: grid; gap: 0.5rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); max-width: 72rem; margin: 0.25rem 0 0.75rem; }
+.why p { margin: 0; font-size: 0.95rem; } .why .group-k { margin-bottom: 0.25rem; }
+.howto { margin: 0 0 0.5rem; padding-left: 1.3rem; max-width: 60rem; color: var(--text-secondary); font-size: 0.95rem; }
+.howto li { margin: 0.2rem 0; } .howto b { color: var(--text); }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="topline">
+    <p class="kicker">Governed AI &middot; synthetic data</p>
+    <button type="button" class="theme-toggle" id="theme-toggle">Dark mode</button>
+  </div>
+  <h1>Automate or keep human</h1>
+  <p class="lead">Which Customer Success tasks should AI handle, and which need a person? Each of
+    <span id="n-tasks"></span> everyday tasks is rated on four things (risk of a mistake, how often it happens, how easy it is to undo,
+    and how much the customer feels it), then sorted into Automate, AI drafts with a person approving, or Keep human, with the reasons in plain words.<br>
+    Every task and number here is made up for the demo (generator seed <span id="seed"></span>). Nothing is real customer or company data.</p>
+  <div class="why">
+    <div><p class="group-k">What it shows</p><p>A simple, written way to decide which customer work AI can take on. Every task gets a clear
+      verdict and the reasons behind it, so anyone can check the call.</p></div>
+    <div><p class="group-k">Why it matters</p><p>Teams feel pressure to "use AI" everywhere. Hand AI the wrong work and customers see the
+      mistakes; hold back everywhere and people stay buried in routine tasks.</p></div>
+    <div><p class="group-k">What it solves</p><p>It replaces gut feel with rules a leader can explain and adjust, and shows the trade-off
+      up front: hours saved against mistakes that slip through.</p></div>
+  </div>
+  <ol class="howto" aria-label="How to use this page">
+    <li><b>Look at the sorting</b> in section II. Click any task to read why it landed where it did.</li>
+    <li><b>Check the cost</b> in the four boxes: team hours saved, and mistakes that would slip through, compared with people doing everything.</li>
+    <li><b>Try it yourself</b> on the left: change what matters most or switch the safety rules off, and watch tasks move and mistakes rise or fall.</li>
+  </ol>
+  <span class="rule" aria-hidden="true"></span>
+</header>
+<main class="wrap">
+  <section class="frame" aria-labelledby="p-h">
+    <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="p-h">The rules</h2><span class="rule" aria-hidden="true"></span></div>
+    <div class="pills" role="group" aria-label="Policy presets">
+      <button type="button" class="pill" data-preset="governed">With safety rules</button>
+      <button type="button" class="pill" data-preset="volume_only">Busiest work first</button>
+    </div>
+    <p class="group-k">What matters most</p>
+    <div id="sliders"></div>
+    <hr class="hr">
+    <p class="group-k">How high the bar is</p>
+    <div class="ctrl"><label for="automate_min">AI does it alone at fit score <output id="o-automate_min"></output></label>
+      <input id="automate_min" type="range" min="1" max="100" step="1"></div>
+    <div class="ctrl"><label for="draft_min">AI drafts at fit score <output id="o-draft_min"></output></label>
+      <input id="draft_min" type="range" min="0" max="100" step="1"></div>
+    <label class="ctrl-check"><input type="checkbox" id="guardrails">
+      <span>Safety rules on: a person always handles work that is too risky (risk <span id="g-risk"></span> or more) or hard to undo and felt by the customer.
+        AI only works alone on things customers don't see and that are easy to undo.</span></label>
+    <hr class="hr">
+    <p class="group-k">What we assume</p>
+    <div class="ctrl"><label for="human_error_rate">People get this share wrong <output id="o-human_error_rate"></output></label>
+      <input id="human_error_rate" type="range" min="0" max="0.1" step="0.005"></div>
+    <div class="ctrl"><label for="review_catch_rate">A reviewer catches this share of AI mistakes <output id="o-review_catch_rate"></output></label>
+      <input id="review_catch_rate" type="range" min="0" max="1" step="0.05"></div>
+    <p class="note">The AI fit score (0-100) blends the four ratings using the weights above: low risk, lots of volume,
+      easy to undo and little customer impact all push it up. Where the bars sit and which safety rules apply is a
+      decision for a person, made by looking at the results before any task changes hands.</p>
+  </section>
+  <div class="stack">
+    <section class="tiles" aria-label="Outcome for one month, compared with an all-human team">
+      <div class="frame"><p class="stat-k">Team hours saved a month</p><p class="stat-v" id="t-freed"></p><p class="stat-d" id="d-freed"></p></div>
+      <div class="frame"><p class="stat-k">Serious mistakes a month</p><p class="stat-v" id="t-serious"></p><p class="stat-d" id="d-serious"></p></div>
+      <div class="frame"><p class="stat-k">Mistakes customers would see</p><p class="stat-v" id="t-reach"></p><p class="stat-d" id="d-reach"></p></div>
+      <div class="frame"><p class="stat-k">How tasks were sorted</p><p class="stat-v small" id="t-split"></p><p class="stat-d">Automate / AI drafts / Keep human</p></div>
+    </section>
+    <section class="frame" aria-labelledby="b-h">
+      <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="b-h">Where each task lands</h2><span class="rule" aria-hidden="true"></span></div>
+      <div class="board" id="board"></div>
+      <p class="note">Click a task to see its ratings and the reasons. A small tag names the safety rule that decided it.</p>
+    </section>
+    <section class="frame explain" aria-labelledby="e-h" aria-live="polite">
+        <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="e-h">Why it landed there</h2><span class="rule" aria-hidden="true"></span></div>
+        <div id="explain"></div>
+    </section>
+    <section class="frame" aria-labelledby="c-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="c-h">Compare approaches</h2><span class="rule" aria-hidden="true"></span></div>
+        <div class="scroll"><table class="cmp"><thead><tr><th>Approach</th><th class="r">Automate / Drafts / Human</th><th class="r">Hours saved</th><th class="r">Serious mistakes</th><th class="r">Customers would see</th></tr></thead>
+          <tbody id="cmp"></tbody></table></div>
+        <p class="note" id="cmp-note"></p>
+    </section>
+    <section class="frame" aria-labelledby="a-h">
+      <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="a-h">All tasks</h2><span class="rule" aria-hidden="true"></span></div>
+      <details><summary>Show the numbers</summary>
+        <div class="scroll"><table><thead><tr><th>Id</th><th>Task</th><th>Area</th><th class="r">Times a month</th><th class="r">Risk</th>
+          <th class="r">Volume</th><th class="r">Easy to undo</th><th class="r">Customer impact</th><th class="r">AI fit</th><th>Lands in</th></tr></thead>
+          <tbody id="all"></tbody></table></div>
+        <p class="note">All ratings run 0-100. Risk comes from how often the AI got the task wrong in a small trial (read
+          cautiously, so a short trial doesn't look better than it is) and how much harm one mistake does. The results are then
+          checked against each task's true, hidden AI error rate, the way real work would test a decision made on a trial.</p>
+      </details>
+    </section>
+  </div>
+</main>
+<footer class="wrap">A method demo: score the work, place it with written rules, show every reason, and keep a person
+  in charge of the bars. <a href="https://marlonliemann.com">marlonliemann.com</a></footer>
+<script id="lab-data" type="application/json">{"seed":42,"dimensions":["risk","volume","reversibility","impact"],"labels":{"automate":"Automate","draft":"AI drafts, person approves","human":"Keep human"},"assumptions":{"human_error_rate":0.02,"review_catch_rate":0.85,"review_time_share":0.35,"monitor_time_share":0.05,"customer_impact_min":50,"serious_severity_min":4},"policies":{"governed":{"name":"governed","weights":{"risk":35.0,"volume":20.0,"reversibility":20.0,"impact":25.0},"automate_min":70.0,"draft_min":45.0,"keep_human_risk_min":75,"irreversible_below":30,"irreversible_impact_min":60,"autopilot_impact_max":50,"autopilot_reversibility_min":50},"volume_only":{"name":"volume_only","weights":{"risk":0.0,"volume":100.0,"reversibility":0.0,"impact":0.0},"automate_min":65.0,"draft_min":45.0,"keep_human_risk_min":null,"irreversible_below":null,"irreversible_impact_min":null,"autopilot_impact_max":null,"autopilot_reversibility_min":null}},"fields":["task_id","name","area","volume","minutes","severity","reversibility","impact","pilot_n","pilot_errors","true_error_rate","risk","volume_score"],"tasks":[["T01","Tag and route inbound tickets","Support",2894,1.9,1,94,14,200,5,0.0289,20,94],["T02","Answer how-to questions from the help center","Support",825,7.7,2,86,42,200,14,0.0912,52,79],["T03","Summarize a long ticket thread for handoff","Support",476,8.0,1,93,1,200,12,0.0511,38,72],["T04","Close tickets idle for 14 days","Support",949,1.0,1,85,29,200,1,0.008,9,80],["T05","Reply to a billing dispute","Support",132,17.4,4,34,75,66,12,0.17,90,57],["T06","Answer a security or data-breach question","Support",29,30.0,5,27,92,30,1,0.1986,95,40],["T07","Write a known-issue update to affected customers","Support",29,26.9,3,35,77,30,1,0.0696,75,40],["T08","Send the onboarding welcome sequence","Onboarding",372,5.8,1,57,48,186,4,0.023,19,69],["T09","Book kickoff call times","Onboarding",182,5.4,1,86,29,91,4,0.024,38,61],["T10","Draft a tailored onboarding plan","Onboarding",193,39.4,2,80,43,96,7,0.1093,62,62],["T11","Nudge users who stalled during setup","Onboarding",572,4.6,1,75,37,200,11,0.0498,35,75],["T12","Run the kickoff call","Onboarding",119,60.5,3,29,85,60,13,0.2726,80,56],["T13","Prepare a quarterly review deck from usage data","Accounts",119,114.6,2,93,31,60,4,0.087,66,56],["T14","Write meeting notes and action items","Accounts",768,16.2,1,100,7,200,10,0.0696,33,78],["T15","Log call notes in the CRM","Accounts",924,6.5,1,100,13,200,4,0.0313,18,80],["T16","Update contact roles after an email bounce","Accounts",256,4.1,1,86,9,128,6,0.0213,35,65],["T17","Flag accounts whose usage dropped","Accounts",370,5.3,2,94,6,185,4,0.0554,29,69],["T18","Write an executive sponsor check-in email","Accounts",164,18.2,2,55,62,82,5,0.0809,58,60],["T19","Handle an executive escalation","Accounts",24,105.0,5,12,98,30,7,0.2754,100,37],["T20","Deliver a price increase message","Accounts",56,37.0,4,33,90,30,2,0.1205,90,47],["T21","Send renewal reminders 90 days out","Renewals",437,4.3,2,75,47,200,4,0.0157,28,71],["T22","Write renewal forecast notes","Renewals",193,22.3,2,89,5,96,11,0.1038,70,62],["T23","Negotiate a renewal discount","Renewals",77,101.4,5,17,100,38,9,0.2547,100,51],["T24","Issue a service credit","Renewals",73,21.0,4,30,71,36,1,0.0698,76,50],["T25","Change contract terms in the billing system","Renewals",27,33.9,5,22,80,30,1,0.0408,95,39],["T26","Draft an expansion proposal","Renewals",43,69.2,3,63,69,30,6,0.1017,80,44],["T27","Send a save offer to a customer who wants to cancel","Renewals",29,26.5,4,33,90,30,5,0.1198,90,40],["T28","Process a data-deletion request","Data and admin",44,15.2,5,1,88,30,0,0.0301,73,44],["T29","Merge duplicate account records","Data and admin",165,8.8,3,23,19,82,1,0.0277,41,60],["T30","Grant or remove user access on request","Data and admin",456,5.0,4,51,69,200,9,0.0401,60,72],["T31","Export a usage report for a customer","Data and admin",244,12.0,2,88,59,122,3,0.0293,34,65],["T32","Translate help-center replies","Data and admin",321,8.4,2,67,54,160,6,0.0539,38,68],["T33","Refresh account health scores weekly","Health and risk",759,1.7,2,87,5,200,7,0.0359,35,78],["T34","Write a churn-risk summary for the team","Health and risk",169,18.3,2,96,18,84,8,0.0696,70,60],["T35","Decide whether to escalate an at-risk account","Health and risk",58,26.2,4,42,62,30,8,0.2076,90,48],["T36","Follow up on a satisfaction survey","Health and risk",639,3.1,1,71,43,200,5,0.0219,20,76]],"reference":{"governed":["automate","draft","automate","automate","human","human","human","draft","draft","draft","draft","human","draft","automate","automate","automate","automate","draft","human","human","draft","draft","human","human","human","human","human","human","draft","draft","draft","draft","automate","draft","human","automate"],"compare":[{"name":"all_human","automate":0,"draft":0,"human":36,"hours_total":2031.5766666666668,"hours_spent":2031.5766666666668,"reach_customers":38.49999999999999,"serious":20.1,"hours_freed":0.0,"freed_share":0.0},{"name":"governed","automate":9,"draft":14,"human":13,"hours_total":2031.5766666666668,"hours_spent":882.0026666666666,"reach_customers":23.200645,"serious":13.722840000000001,"hours_freed":1149.574,"freed_share":0.5658531222876156},{"name":"volume_only","automate":16,"draft":13,"human":7,"hours_total":2031.5766666666668,"hours_spent":534.4010833333332,"reach_customers":63.98316499999999,"serious":31.236015000000002,"hours_freed":1497.1755833333336,"freed_share":0.7369525393249579},{"name":"automate_everything","automate":36,"draft":0,"human":0,"hours_total":2031.5766666666668,"hours_spent":101.57883333333336,"reach_customers":179.04049999999998,"serious":102.4909,"hours_freed":1929.9978333333333,"freed_share":0.95}],"robustness":{"seeds":30,"governed_freed_share":0.5422126352090403,"volume_freed_share":0.762565186516939,"governed_serious":15.19601533333333,"volume_serious":25.670212333333332,"human_serious":20.435333333333332,"governed_beats_human_on_serious":24,"governed_fewer_serious_than_volume":29}}}</script>
+<script>
+"use strict";
+// --- core:start (pure placement + outcome model; also run by tests/test_demo.py under Node)
+const LAB = globalThis.__LAB__ || JSON.parse(document.getElementById("lab-data").textContent);
+const DIMS = LAB.dimensions;
+const TASKS = LAB.tasks.map(r => { const o = {}; LAB.fields.forEach((f, i) => { o[f] = r[i]; }); return o; });
+const AUTOMATE = "automate", DRAFT = "draft", HUMAN = "human";
+const GUARDS = ["keep_human_risk_min", "irreversible_below", "irreversible_impact_min",
+  "autopilot_impact_max", "autopilot_reversibility_min"];
+
+const roundHalfUp = x => Math.floor(x + 0.5);
+const fmtInt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const g = x => String(x);
+function factor(t, d) {
+  if (d === "risk") return 100 - t.risk;
+  if (d === "volume") return t.volume_score;
+  if (d === "reversibility") return t.reversibility;
+  return 100 - t.impact;
+}
+function readiness(t, pol) {
+  let total = 0, acc = 0;
+  DIMS.forEach(d => { total += pol.weights[d]; });
+  DIMS.forEach(d => { acc += pol.weights[d] * factor(t, d); });
+  return acc / total;
+}
+function dimPhrase(d, t) {
+  if (d === "volume") return `it happens ${fmtInt(t.volume)} times a month`;
+  if (d === "risk") return `risk of a mistake is ${t.risk} out of 100`;
+  if (d === "reversibility") return `undo score is ${t.reversibility} out of 100`;
+  return `customer impact is ${t.impact} out of 100`;
+}
+function factorReasons(t, pol) {
+  let total = 0;
+  DIMS.forEach(d => { total += pol.weights[d]; });
+  let best = null, worst = null;
+  DIMS.forEach(d => {
+    if (!(pol.weights[d] > 0)) return;
+    const pull = pol.weights[d] / total * (factor(t, d) - 50);
+    if (best === null || pull > best[0]) best = [pull, d];
+    if (worst === null || pull < worst[0]) worst = [pull, d];
+  });
+  const out = [];
+  if (best && best[0] > 0) out.push(`Biggest point for AI: ${dimPhrase(best[1], t)}.`);
+  if (worst && worst[0] < 0) out.push(`Biggest point against AI: ${dimPhrase(worst[1], t)}.`);
+  return out;
+}
+function place(t, p) {
+  const r = readiness(t, p), shown = roundHalfUp(r), reasons = [];
+  const on = k => p[k] !== null && p[k] !== undefined;
+  if (on("keep_human_risk_min") && t.risk >= p.keep_human_risk_min) {
+    reasons.push(`Too risky for AI: risk of a mistake is ${t.risk}, at or above the limit of ` +
+      `${g(p.keep_human_risk_min)}. In a trial the AI got ${t.pilot_errors} of ` +
+      `${t.pilot_n} cases wrong, and one mistake rates ${t.severity} out of 5 for harm.`);
+    return { t, r, placement: HUMAN, guardrail: "too risky", reasons: reasons.concat(factorReasons(t, p)) };
+  }
+  if (on("irreversible_below") && on("irreversible_impact_min") &&
+      t.reversibility < p.irreversible_below && t.impact >= p.irreversible_impact_min) {
+    reasons.push(`A mistake here is hard to undo (undo score ${t.reversibility}, below ` +
+      `${g(p.irreversible_below)}) and the customer feels it directly (customer impact ` +
+      `${t.impact}, ${g(p.irreversible_impact_min)} or more).`);
+    return { t, r, placement: HUMAN, guardrail: "hard to undo, customer feels it",
+             reasons: reasons.concat(factorReasons(t, p)) };
+  }
+  let placement, guardrail = null;
+  if (r >= p.automate_min) {
+    placement = AUTOMATE;
+    reasons.push(`AI fit score ${shown} clears the bar of ${g(p.automate_min)} for AI to do it alone.`);
+    if (on("autopilot_impact_max") && t.impact >= p.autopilot_impact_max) {
+      placement = DRAFT; guardrail = "customer sees it";
+      reasons.push(`But customers see the result (customer impact ${t.impact}, ` +
+        `${g(p.autopilot_impact_max)} or more), so a person checks each one before it goes out.`);
+    } else if (on("autopilot_reversibility_min") && t.reversibility < p.autopilot_reversibility_min) {
+      placement = DRAFT; guardrail = "slow to undo";
+      reasons.push(`But a mistake would be slow to undo (undo score ${t.reversibility}, below ` +
+        `${g(p.autopilot_reversibility_min)}), so a person checks each one first.`);
+    }
+  } else if (r >= p.draft_min) {
+    placement = DRAFT;
+    reasons.push(`AI fit score ${shown} is high enough for AI to draft (${g(p.draft_min)} or more) ` +
+      `but not to act alone (${g(p.automate_min)} or more).`);
+  } else {
+    placement = HUMAN;
+    reasons.push(`AI fit score ${shown} is below ${g(p.draft_min)}, the bar for AI to even draft it.`);
+  }
+  return { t, r, placement, guardrail, reasons: reasons.concat(factorReasons(t, p)) };
+}
+function timeShare(p, A) { return p === HUMAN ? 1.0 : p === DRAFT ? A.review_time_share : A.monitor_time_share; }
+function escapeRate(t, p, A) {
+  if (p === HUMAN) return A.human_error_rate;
+  if (p === DRAFT) return t.true_error_rate * (1 - A.review_catch_rate);
+  return t.true_error_rate;
+}
+function evaluate(tasks, placements, A, name) {
+  let total = 0, spent = 0, reach = 0, serious = 0;
+  tasks.forEach((t, i) => {
+    const p = placements[i], hours = t.volume * t.minutes / 60;
+    total += hours;
+    spent += hours * timeShare(p, A);
+    const escaped = t.volume * escapeRate(t, p, A);
+    if (t.impact >= A.customer_impact_min) reach += escaped;
+    if (t.severity >= A.serious_severity_min) serious += escaped;
+  });
+  const count = k => placements.filter(p => p === k).length;
+  return { name, automate: count(AUTOMATE), draft: count(DRAFT), human: count(HUMAN),
+           hours_total: total, hours_spent: spent, hours_freed: total - spent,
+           freed_share: total ? (total - spent) / total : 0, reach_customers: reach, serious };
+}
+// --- core:end
+
+const SHORT = { automate: "Automate", draft: "AI drafts", human: "Keep human" };
+const LANE = { automate: "lane-auto", draft: "lane-draft", human: "lane-human" };
+const DIM_LABEL = { risk: "Risk of a mistake", volume: "How often it happens", reversibility: "Easy to undo", impact: "Customer impact" };
+const GOV = LAB.policies.governed;
+const state = { weights: {}, automate_min: 70, draft_min: 45, guardrails: true,
+                assumptions: Object.assign({}, LAB.assumptions), selected: null, preset: "governed" };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const pct = x => (100 * x).toFixed(1) + "%";
+const one = x => x.toFixed(1);
+
+function currentPolicy() {
+  const p = { name: "yours", weights: Object.assign({}, state.weights),
+              automate_min: state.automate_min, draft_min: state.draft_min };
+  GUARDS.forEach(k => { p[k] = state.guardrails ? GOV[k] : null; });
+  return p;
+}
+function sliders() {
+  const box = document.getElementById("sliders");
+  DIMS.forEach(d => {
+    const div = document.createElement("div"); div.className = "ctrl";
+    div.innerHTML = `<label for="w-${d}">${DIM_LABEL[d]} <output id="o-w-${d}"></output></label>
+      <input id="w-${d}" type="range" min="0" max="50" step="1">`;
+    box.appendChild(div);
+    div.querySelector("input").addEventListener("input", e => { state.weights[d] = +e.target.value; state.preset = null; redraw(); });
+  });
+  ["automate_min", "draft_min"].forEach(k => document.getElementById(k).addEventListener("input", e => {
+    state[k] = +e.target.value;
+    if (state.draft_min > state.automate_min) {
+      if (k === "automate_min") state.draft_min = state.automate_min; else state.automate_min = state.draft_min;
+    }
+    state.preset = null; redraw();
+  }));
+  document.getElementById("guardrails").addEventListener("change", e => { state.guardrails = e.target.checked; state.preset = null; redraw(); });
+  ["human_error_rate", "review_catch_rate"].forEach(k => document.getElementById(k).addEventListener("input", e => {
+    state.assumptions[k] = +e.target.value; redraw();
+  }));
+}
+function syncControls() {
+  const total = DIMS.reduce((a, d) => a + state.weights[d], 0) || 1;
+  DIMS.forEach(d => {
+    document.getElementById(`w-${d}`).value = state.weights[d];
+    document.getElementById(`o-w-${d}`).textContent = `${state.weights[d]} (${Math.round(100 * state.weights[d] / total)}%)`;
+  });
+  ["automate_min", "draft_min"].forEach(k => {
+    document.getElementById(k).value = state[k];
+    document.getElementById(`o-${k}`).textContent = state[k];
+  });
+  document.getElementById("guardrails").checked = state.guardrails;
+  document.getElementById("g-risk").textContent = GOV.keep_human_risk_min;
+  document.getElementById("human_error_rate").value = state.assumptions.human_error_rate;
+  document.getElementById("o-human_error_rate").textContent = pct(state.assumptions.human_error_rate);
+  document.getElementById("review_catch_rate").value = state.assumptions.review_catch_rate;
+  document.getElementById("o-review_catch_rate").textContent = Math.round(100 * state.assumptions.review_catch_rate) + "%";
+  document.querySelectorAll("[data-preset]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.preset === state.preset)));
+}
+function applyPreset(name) {
+  const p = LAB.policies[name];
+  state.preset = name;
+  DIMS.forEach(d => { state.weights[d] = p.weights[d]; });
+  state.automate_min = p.automate_min; state.draft_min = p.draft_min;
+  state.guardrails = p.keep_human_risk_min !== null;
+  redraw();
+}
+function delta(v, base, unit) {
+  const d = v - base;
+  if (Math.abs(d) < 0.05) return `same as people doing everything (${one(base)})`;
+  const rel = base ? ` (${d > 0 ? "+" : "-"}${Math.round(Math.abs(100 * d / base))}%)` : "";
+  return `${d > 0 ? "more" : "fewer"} than people doing everything: ${one(base)}${rel}`;
+}
+function redraw() {
+  syncControls();
+  const pol = currentPolicy(), A = state.assumptions;
+  const placed = TASKS.map(t => place(t, pol));
+  const mine = evaluate(TASKS, placed.map(x => x.placement), A, "Your settings");
+  const human = evaluate(TASKS, TASKS.map(() => HUMAN), A, "People do everything");
+  document.body.dataset.placements = placed.map(x => x.placement[0]).join("");
+  document.body.dataset.freed = mine.freed_share.toFixed(6);
+  document.body.dataset.serious = mine.serious.toFixed(6);
+
+  document.getElementById("t-freed").textContent = fmtInt(Math.round(mine.hours_freed));
+  document.getElementById("d-freed").textContent = `${pct(mine.freed_share)} of the ${fmtInt(Math.round(mine.hours_total))} hours people spend today`;
+  document.getElementById("t-serious").textContent = one(mine.serious);
+  document.getElementById("d-serious").textContent = delta(mine.serious, human.serious);
+  document.getElementById("t-reach").textContent = one(mine.reach_customers);
+  document.getElementById("d-reach").textContent = delta(mine.reach_customers, human.reach_customers);
+  document.getElementById("t-split").textContent = `${mine.automate} / ${mine.draft} / ${mine.human}`;
+
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  [AUTOMATE, DRAFT, HUMAN].forEach(k => {
+    const items = placed.filter(x => x.placement === k).sort((a, b) => b.r - a.r);
+    const lane = document.createElement("div"); lane.className = `lane ${LANE[k]}`;
+    lane.innerHTML = `<h3><span>${esc(LAB.labels[k])}</span><span class="count">${items.length}</span></h3><ul></ul>`;
+    const ul = lane.querySelector("ul");
+    items.forEach(x => {
+      const li = document.createElement("li");
+      const tag = x.guardrail ? `<span class="tag">${esc(x.guardrail)}</span>` : "";
+      li.innerHTML = `<button type="button" class="card" aria-pressed="${x.t.task_id === state.selected}">${esc(x.t.name)}
+        <small>AI fit ${roundHalfUp(x.r)} &middot; risk ${x.t.risk}${tag}</small></button>`;
+      li.firstElementChild.addEventListener("click", () => { state.selected = x.t.task_id; redraw(); });
+      ul.appendChild(li);
+    });
+    board.appendChild(lane);
+  });
+
+  const sel = placed.find(x => x.t.task_id === state.selected) || placed[0];
+  const t = sel.t;
+  const bars = DIMS.map(d => {
+    const v = d === "volume" ? t.volume_score : t[d];
+    const toAI = factor(t, d) >= 50, favors = toAI ? "points to AI" : "points to a person";
+    return `<div class="row"><span>${DIM_LABEL[d]}</span><div class="track"><div class="fill" style="width:${v}%;background:var(${toAI ? "--lane-auto" : "--lane-human"})"></div></div>
+      <span class="num">${v} &middot; ${favors}</span></div>`;
+  }).join("");
+  document.getElementById("explain").innerHTML = `
+    <h3>${esc(t.name)}</h3>
+    <p class="${LANE[sel.placement]}"><span class="verdict">${esc(LAB.labels[sel.placement])}</span></p>
+    <div class="facts"><span>${esc(t.area)}</span><span><b>${fmtInt(t.volume)}</b> a month</span>
+      <span><b>${t.minutes}</b> min each by hand</span><span>AI got <b>${t.pilot_errors} of ${t.pilot_n}</b> wrong in a trial</span>
+      <span>harm of one mistake <b>${t.severity}</b> of 5</span><span>AI fit score <b>${roundHalfUp(sel.r)}</b></span></div>
+    ${bars}
+    <ol class="reasons">${sel.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ol>`;
+
+  const rows = [
+    human,
+    evaluate(TASKS, TASKS.map(x => place(x, GOV).placement), A, "With safety rules (default)"),
+    evaluate(TASKS, TASKS.map(x => place(x, LAB.policies.volume_only).placement), A, "Automate the busiest work"),
+    evaluate(TASKS, TASKS.map(() => AUTOMATE), A, "AI does everything"),
+    mine,
+  ];
+  document.getElementById("cmp").innerHTML = rows.map((o, i) => `<tr class="${i === rows.length - 1 ? "mine" : ""}">
+    <td>${esc(o.name)}</td><td class="r">${o.automate} / ${o.draft} / ${o.human}</td>
+    <td class="r">${pct(o.freed_share)}</td><td class="r">${one(o.serious)}</td><td class="r">${one(o.reach_customers)}</td></tr>`).join("");
+  document.getElementById("cmp-note").textContent = `Per month. Serious mistakes: ones that slip through on tasks where one ` +
+    `mistake costs money, breaks a contract, exposes data or loses trust (harm 4 or 5). Customers would see: mistakes that ` +
+    `slip through on tasks with customer impact ${A.customer_impact_min} or more. Checking an AI draft takes ` +
+    `${Math.round(100 * A.review_time_share)}% of the time of doing it by hand; watching automated work takes ${Math.round(100 * A.monitor_time_share)}%.`;
+
+  document.getElementById("all").innerHTML = placed.map(x => `<tr class="${x.t.task_id === sel.t.task_id ? "sel" : ""}" data-id="${x.t.task_id}">
+    <td>${x.t.task_id}</td><td>${esc(x.t.name)}</td><td>${esc(x.t.area)}</td><td class="r">${fmtInt(x.t.volume)}</td>
+    <td class="r">${x.t.risk}</td><td class="r">${x.t.volume_score}</td><td class="r">${x.t.reversibility}</td>
+    <td class="r">${x.t.impact}</td><td class="r">${roundHalfUp(x.r)}</td><td>${SHORT[x.placement]}</td></tr>`).join("");
+  document.querySelectorAll("#all tr").forEach(tr => tr.addEventListener("click", () => { state.selected = tr.dataset.id; redraw(); }));
+}
+
+sliders();
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+document.getElementById("n-tasks").textContent = TASKS.length;
+document.getElementById("seed").textContent = LAB.seed;
+
+// Light/dark: follows the system until the visitor picks one; the choice is remembered (as on the portfolio site).
+// The URL hash can also force it (#theme=dark), which the screenshot script uses.
+(function theme() {
+  const root = document.documentElement, btn = document.getElementById("theme-toggle");
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) { /* storage blocked */ }
+  const forced = /theme=(light|dark)/.exec(location.hash);
+  if (forced) saved = forced[1];
+  if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+  const current = () => root.getAttribute("data-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const label = () => { btn.textContent = current() === "dark" ? "Light mode" : "Dark mode"; };
+  btn.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) { /* not saved */ }
+    label();
+  });
+  label();
+})();
+const hashTask = /task=(T\d+)/.exec(location.hash);
+state.selected = hashTask ? hashTask[1] : "T05";
+const m = /preset=(\w+)/.exec(location.hash);
+applyPreset(m && LAB.policies[m[1]] ? m[1] : "governed");
+</script>
+</body>
+</html>

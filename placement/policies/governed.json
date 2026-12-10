@@ -1,0 +1,14 @@
+{
+  "name": "governed",
+  "description": "Default policy: weigh all four dimensions, with guardrails that keep a person in charge of risky, irreversible or customer-facing work.",
+  "weights": {"risk": 35, "volume": 20, "reversibility": 20, "impact": 25},
+  "automate_min": 70,
+  "draft_min": 45,
+  "guardrails": {
+    "keep_human_risk_min": 75,
+    "irreversible_below": 30,
+    "irreversible_impact_min": 60,
+    "autopilot_impact_max": 50,
+    "autopilot_reversibility_min": 50
+  }
+}

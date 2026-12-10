@@ -1,0 +1,8 @@
+{
+  "name": "volume_only",
+  "description": "Baseline for comparison: the common instinct to automate whatever is most frequent. Volume is the only weight and there are no guardrails.",
+  "weights": {"risk": 0, "volume": 100, "reversibility": 0, "impact": 0},
+  "automate_min": 65,
+  "draft_min": 45,
+  "guardrails": null
+}

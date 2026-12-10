@@ -1,0 +1,82 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Runner is picked by repo owner. In the organisation working repo every job runs on the
+  # organisation's self-hosted runners (labels ci-linux, ci-windows, ci-macos). Any other
+  # copy, such as the public release copy, uses GitHub-hosted runners.
+  # Fork pull requests never run on a self-hosted runner: what a branch carries runs with
+  # the runner's rights.
+  check:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    if: >-
+      github.repository_owner != 'public-builds-lab' ||
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ github.repository_owner == 'public-builds-lab' && fromJSON(matrix.self_hosted) || matrix.hosted }}
+    timeout-minutes: 60 # a self-hosted runner may wait until its machine is free
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, windows, macos]
+        python: ["3.11", "3.12"]
+        include:
+          - os: linux
+            hosted: ubuntu-latest
+            self_hosted: '["self-hosted","Linux","ci-linux"]'
+          - os: windows
+            hosted: windows-latest
+            self_hosted: '["self-hosted","Windows","ci-windows"]'
+          - os: macos
+            hosted: macos-latest
+            self_hosted: '["self-hosted","macOS","ARM64","ci-macos"]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history for the privacy scan
+          persist-credentials: false
+      # GitHub-hosted runners: setup-python as usual.
+      - if: runner.environment == 'github-hosted'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # Self-hosted runners: the runner user has no admin rights, which setup-python needs on
+      # some systems. uv's standalone Pythons install in the runner's own folders instead.
+      - if: runner.environment == 'self-hosted'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - if: runner.environment == 'self-hosted' && runner.os != 'Windows'
+        name: Python ${{ matrix.python }} from uv (venv in the workspace)
+        shell: bash
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
+        run: |
+          uv python install "${{ matrix.python }}"
+          uv venv --seed --python "${{ matrix.python }}" .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - if: runner.environment == 'self-hosted' && runner.os == 'Windows'
+        name: Python ${{ matrix.python }} from uv (venv in the workspace)
+        shell: powershell
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
+        run: |
+          uv python install "${{ matrix.python }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv venv --seed --python "${{ matrix.python }}" .venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.File]::AppendAllText($env:GITHUB_PATH, "$PWD\.venv\Scripts`n")
+      - run: python --version
+      - run: python -m pip install pytest ruff
+      - run: python scripts/check.py
+      - run: python tools/privacy_scan.py --history
